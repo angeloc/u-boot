@@ -1,0 +1,86 @@
+if ARCH_MSTARV7
+
+config MSTAR_INFINITY2M
+	bool
+	help
+	  The infinity2m family: SSD201, SSD202D and relatives. These boot
+	  from SPI NAND or SPI NOR through the vendor IPL, which sets up
+	  the DDR memory.
+
+config MSTAR_IPL
+	bool "The SPL is loaded by the vendor IPL"
+	default y if MSTAR_INFINITY2M
+	help
+	  Say y here if the vendor IPL loads the U-Boot SPL as its next
+	  stage (the IPL_CUST slot). The IPL has already set up the DDR
+	  memory and loads the SPL there. It only loads images of 48 KiB
+	  or less.
+
+config MSTAR_IPL_MAGIC
+	string "Magic of the SPL image header"
+	default "IPLC" if MSTAR_IPL
+	default "IPL_"
+	help
+	  The four characters that the previous stage looks for in the
+	  header of the SPL image. The boot ROM wants "IPL_", the vendor
+	  IPL wants "IPLC" or, in some versions, "IPLN".
+
+config SYS_SOC
+	default "mstarv7"
+
+config SPL_LDSCRIPT
+	default "arch/arm/mach-mstar/u-boot-spl.lds"
+
+# The vendor IPL loads the SPL to this address in the DDR memory.
+config SPL_TEXT_BASE
+	default 0x23c00000 if MSTAR_IPL
+
+# The limit of the vendor IPL.
+config SPL_MAX_SIZE
+	default 0xc000 if MSTAR_IPL
+
+config SPL_SIZE_LIMIT
+	default 0xc000 if MSTAR_IPL
+
+# The bottom of the DDR memory, plus some room for image headers.
+config TEXT_BASE
+	default 0x20001000
+
+config SYS_LOAD_ADDR
+	default 0x22000000
+
+config NR_DRAM_BANKS
+	default 1
+
+# The initial stack is at the top of the 64 KiB internal SRAM.
+config HAS_CUSTOM_SYS_INIT_SP_ADDR
+	default y
+
+config CUSTOM_SYS_INIT_SP_ADDR
+	default 0xa0010000
+
+config SPL_HAS_BSS_LINKER_SECTION
+	default y
+
+config SPL_BSS_START_ADDR
+	default 0xa0008000
+
+config SPL_BSS_MAX_SIZE
+	default 0x4000
+
+config SPL_STACK_R_ADDR
+	default 0x24000000
+
+config SYS_MALLOC_F_LEN
+	default 0x2000
+
+config DEBUG_UART_BASE
+	default 0x1f221000
+
+config DEBUG_UART_CLOCK
+	default 172000000
+
+config DEBUG_UART_SHIFT
+	default 3
+
+endif

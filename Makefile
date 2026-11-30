@@ -1278,6 +1278,10 @@ KBUILD_CFLAGS	+= $(CC_FLAGS_FTRACE) $(CC_FLAGS_USING)
 KBUILD_AFLAGS	+= $(CC_FLAGS_USING)
 endif
 
+ifeq ($(CONFIG_ARCH_MSTARV7)$(CONFIG_SPL),yy)
+INPUTS-y += ipl
+endif
+
 # Add optional build target if defined in board/cpu/soc headers
 ifneq ($(CONFIG_BUILD_TARGET),)
 INPUTS-y += $(CONFIG_BUILD_TARGET:"%"=%)
@@ -2050,6 +2054,14 @@ u-boot-mtk.bin: u-boot.bin FORCE
 	$(call if_changed,mkimage)
 endif
 
+# The header that the MStar/SigmaStar boot ROM and vendor IPL want on the SPL
+quiet_cmd_mstar_ipl = IPLHDR  $@
+      cmd_mstar_ipl = $(PYTHON3) $(srctree)/arch/arm/mach-mstar/fix_ipl_hdr.py \
+		-i $< -o $@ -m $(CONFIG_SPL_MAX_SIZE)
+
+ipl: spl/u-boot-spl.bin FORCE
+	$(call if_changed,mstar_ipl)
+
 quiet_cmd_endian_swap = SWAP    $@
       cmd_endian_swap = $(srctree)/tools/endian-swap.py $< $@
 
@@ -2560,7 +2572,7 @@ CLEAN_FILES += include/autoconf.mk* include/bmp_logo.h include/bmp_logo_data.h \
 	       idbloader.img flash.bin flash.log defconfig keep-syms-lto.c \
 	       mkimage-out.spl.mkimage mkimage.spl.mkimage imx-boot.map \
 	       itb.fit.fit itb.fit.itb itb.map spl.map mkimage-out.rom.mkimage \
-	       mkimage.rom.mkimage mkimage-in-simple-bin* rom.map simple-bin* \
+	       mkimage.rom.mkimage mkimage-in-simple-bin* rom.map simple-bin* ipl \
 	       idbloader-spi.img lib/efi_loader/helloworld_efi.S *.itb \
 	       Test* capsule*.*.efi-capsule capsule*.map mkimage.imx-boot.spl \
 	       mkimage.imx-boot.u-boot mkimage-out.imx-boot.spl mkimage-out.imx-boot.u-boot \

@@ -57,6 +57,7 @@ fit-dtb.blob*
 /mkimage-in-simple-bin*
 /simple-bin*
 /u-boot*
+/ipl
 /*.log
 
 #

@@ -489,6 +489,16 @@ F:	board/msc/sm2s_imx8mp/
 F:	configs/msc_sm2s_imx8mp_defconfig
 F:	include/configs/msc_sm2s_imx8mp.h
 
+ARM MSTAR/SIGMASTAR ARMV7 SOCS
+M:	Angelo Compagnucci <angelo.compagnucci@gmail.com>
+S:	Maintained
+F:	arch/arm/include/asm/arch-mstarv7/
+F:	arch/arm/mach-mstar/
+F:	drivers/mtd/nand/spi/spl.c
+F:	drivers/net/phy/mstar.c
+F:	drivers/pinctrl/mstar/
+F:	drivers/spi/msc313_isp.c
+
 ARM NEXELL S5P4418
 M:	Stefan Bosch <stefan_b@posteo.net>
 S:	Maintained
