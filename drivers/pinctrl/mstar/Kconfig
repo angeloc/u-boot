@@ -1,0 +1,6 @@
+config PINCTRL_MSTAR
+	bool "MStar/SigmaStar pinctrl driver"
+	depends on ARCH_MSTARV7 && PINCTRL_FULL
+	help
+	  Support for the pin controller of the MStar/SigmaStar ARMv7
+	  SoCs. Only the functions that U-Boot needs are there.
