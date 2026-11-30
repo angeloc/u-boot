@@ -1,0 +1,12 @@
+if TARGET_INDUSTIO_PURPLE_PI_R1
+
+config SYS_BOARD
+	default "purple-pi-r1"
+
+config SYS_VENDOR
+	default "industio"
+
+config SYS_CONFIG_NAME
+	default "purple-pi-r1"
+
+endif

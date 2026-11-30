@@ -25,6 +25,19 @@ config MSTAR_IPL_MAGIC
 	  header of the SPL image. The boot ROM wants "IPL_", the vendor
 	  IPL wants "IPLC" or, in some versions, "IPLN".
 
+choice
+	prompt "MStar/SigmaStar board"
+
+config TARGET_INDUSTIO_PURPLE_PI_R1
+	bool "Industio Purple Pi R1"
+	select MSTAR_INFINITY2M
+	help
+	  The Industio Purple Pi R1: a Wireless-Tag IDO-SBC2D06 carrier
+	  with an IDO-SOM2D01 module (SSD202D, 128 MiB of DDR, 256 MiB
+	  SPI NAND).
+
+endchoice
+
 config SYS_SOC
 	default "mstarv7"
 
@@ -82,5 +95,7 @@ config DEBUG_UART_CLOCK
 
 config DEBUG_UART_SHIFT
 	default 3
+
+source "board/industio/purple-pi-r1/Kconfig"
 
 endif

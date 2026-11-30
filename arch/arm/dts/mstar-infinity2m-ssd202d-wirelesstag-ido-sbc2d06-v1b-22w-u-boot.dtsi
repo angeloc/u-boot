@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+/*
+ * U-Boot additions for the Industio Purple Pi R1 (IDO-SBC2D06-V2A), which
+ * uses the Linux device tree of the Wireless Tag IDO-SBC2D06-V1B-22W: the
+ * devices that have no node there yet, and the layout of the SPI NAND.
+ *
+ * Copyright (c) 2021 thingy.jp.
+ * Author: Daniel Palmer <daniel@thingy.jp>
+ */
+
+/ {
+	model = "Industio Purple Pi R1";
+
+	aliases {
+		ethernet0 = &emac;
+		spi0 = &isp;
+	};
+};
+
+&clocks {
+	/*
+	 * This stands in for the EMAC clock of the clock generator, which
+	 * has no driver: the 288 MHz output of the MPLL, divided by 2.
+	 */
+	clk_emac_ahb: clk-emac-ahb {
+		#clock-cells = <0>;
+		compatible = "fixed-clock";
+		clock-frequency = <144000000>;
+	};
+};
+
+&soc {
+	bootph-all;
+
+	isp: isp@1f001000 {
+		compatible = "mstar,msc313-isp";
+		reg = <0x1f001000 0x400>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		bootph-all;
+
+		nand: nand@0 {
+			compatible = "spi-nand";
+			reg = <0>;
+			spi-max-frequency = <40000000>;
+			bootph-all;
+
+			partitions {
+				compatible = "fixed-partitions";
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				/*
+				 * 0x000000 GCIS
+				 * 0x140000 vendor IPL, 0x1a0000 its copy
+				 * 0x200000 U-Boot SPL, 0x260000 its copy
+				 * 0x2c0000 U-Boot, 0x3c0000 its copy
+				 * 0x4c0000 U-Boot environment
+				 */
+				partition@0 {
+					label = "bootloader";
+					reg = <0x0 0x500000>;
+					read-only;
+				};
+
+				/* A FIT image with the kernel */
+				partition@500000 {
+					label = "boot";
+					reg = <0x500000 0x1000000>;
+				};
+
+				/* UBI, with one UBIFS volume called rootfs */
+				partition@1500000 {
+					label = "rootfs";
+					reg = <0x1500000 0xeb00000>;
+				};
+			};
+		};
+	};
+};
+
+&riu {
+	bootph-all;
+
+	/* The analog part of the Ethernet PHY */
+	phyana: syscon@6200 {
+		compatible = "syscon";
+		reg = <0x6200 0x600>;
+	};
+
+	pinctrl: pinctrl@203c00 {
+		compatible = "sstar,ssd20xd-pinctrl";
+		reg = <0x203c00 0x200>;
+
+		emac_mode1_pins: eth {
+			function = "eth";
+			groups = "eth_mode1";
+		};
+	};
+
+	emac: emac@2a2000 {
+		compatible = "mstar,msc313e-emac";
+		reg = <0x2a2000 0x400>,
+		      <0x343c00 0x400>;
+		clock-names = "pclk";
+		clocks = <&clk_emac_ahb>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&emac_mode1_pins>;
+		phy-mode = "mii";
+		phy-handle = <&phy>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		phy: phy@0 {
+			compatible = "ethernet-phy-idDEAD.B33F";
+			reg = <0>;
+			phy-is-integrated;
+			mstar,phyana = <&phyana>;
+		};
+	};
+};
+
+&pm_uart {
+	bootph-all;
+};

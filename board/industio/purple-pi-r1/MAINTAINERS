@@ -1,0 +1,7 @@
+INDUSTIO PURPLE PI R1 BOARD
+M:	Angelo Compagnucci <angelo.compagnucci@gmail.com>
+S:	Maintained
+F:	arch/arm/dts/mstar-infinity2m-ssd202d-wirelesstag-ido-sbc2d06-v1b-22w-u-boot.dtsi
+F:	board/industio/purple-pi-r1/
+F:	configs/industio_purple_pi_r1_defconfig
+F:	include/configs/purple-pi-r1.h
