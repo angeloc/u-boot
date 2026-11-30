@@ -14,4 +14,5 @@ spinand-$(CONFIG_MTD_SPI_NAND_SKYHIGH) += skyhigh.o
 spinand-$(CONFIG_MTD_SPI_NAND_TOSHIBA) += toshiba.o
 spinand-$(CONFIG_MTD_SPI_NAND_WINBOND) += winbond.o
 spinand-$(CONFIG_MTD_SPI_NAND_XTX) += xtx.o
+spinand-$(CONFIG_$(PHASE_)NAND_SPI) += spl.o
 obj-$(CONFIG_MTD_SPI_NAND) += spinand.o

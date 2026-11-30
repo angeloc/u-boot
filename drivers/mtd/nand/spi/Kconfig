@@ -114,3 +114,14 @@ config MTD_SPI_NAND_XTX
 	  the image smaller, which matters most in SPL.
 
 endif
+
+config SPL_NAND_SPI
+	bool "Support loading U-Boot from SPI NAND in SPL"
+	depends on MTD_SPI_NAND && SPL_NAND_SUPPORT && SPL_DM_SPI
+	select SPL_MTD
+	help
+	  Build the SPI NAND framework in SPL and use it to load U-Boot.
+	  This is the SPI NAND backend of the generic SPL NAND loader, so
+	  U-Boot is read from CONFIG_SYS_NAND_U_BOOT_OFFS and, should that
+	  fail, from CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND. Bad blocks are
+	  skipped.
