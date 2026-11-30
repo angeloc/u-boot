@@ -6,3 +6,111 @@ menuconfig MTD_SPI_NAND
 	select SPI_MEM
 	help
 	  This is the framework for the SPI NAND device drivers.
+
+if MTD_SPI_NAND
+
+config MTD_SPI_NAND_ALLIANCEMEMORY
+	bool "Alliance Memory SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Alliance Memory. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_ATO
+	bool "ATO SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of ATO. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_ESMT
+	bool "ESMT SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of ESMT. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_FMSH
+	bool "Fudan Microelectronics SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Fudan Microelectronics. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_FORESEE
+	bool "FORESEE SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of FORESEE. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_GIGADEVICE
+	bool "GigaDevice SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of GigaDevice. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_MACRONIX
+	bool "Macronix SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Macronix. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_MICRON
+	bool "Micron SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Micron. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_PARAGON
+	bool "Paragon SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Paragon. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_SKYHIGH
+	bool "SkyHigh SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of SkyHigh. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_TOSHIBA
+	bool "Toshiba/Kioxia SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Toshiba/Kioxia. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_WINBOND
+	bool "Winbond SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of Winbond. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+config MTD_SPI_NAND_XTX
+	bool "XTX SPI NAND chips"
+	default y
+	help
+	  Add support for the SPI NAND chips of XTX. If unsure, say Y:
+	  dropping the manufacturers that a board does not use only makes
+	  the image smaller, which matters most in SPL.
+
+endif
