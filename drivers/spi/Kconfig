@@ -324,6 +324,14 @@ config MPC8XXX_SPI
 	help
 	  Enable support for SPI on the MPC8XXX PowerPC SoCs.
 
+config MSC313_ISP_SPI
+	bool "MStar MSC313 ISP SPI flash controller driver"
+	depends on ARCH_MSTARV7
+	help
+	  Enable the driver of the ISP controller of the MStar/SigmaStar
+	  ARMv7 SoCs. The SPI NOR or SPI NAND flash these SoCs boot from
+	  is connected to it.
+
 config MSCC_BB_SPI
 	bool "MSCC bitbang SPI driver"
 	depends on SOC_VCOREIII
