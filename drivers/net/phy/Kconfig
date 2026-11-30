@@ -250,6 +250,14 @@ config PHY_MSCC
 	depends on !COMPILE_TEST
 	bool "Microsemi Corp Ethernet PHYs support"
 
+config PHY_MSTAR
+	bool "MStar/SigmaStar integrated Ethernet PHY support"
+	depends on ARCH_MSTARV7 && DM_GPIO
+	select PHY_ETHERNET_ID
+	help
+	  Support for the Ethernet PHY inside the MStar/SigmaStar ARMv7
+	  SoCs (MSC313E, SSD20xD).
+
 config PHY_NATSEMI
 	bool "National Semiconductor Ethernet PHYs support"
 
