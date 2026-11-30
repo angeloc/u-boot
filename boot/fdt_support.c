@@ -1197,6 +1197,13 @@ int fdt_copy_fixed_partitions(void *blob)
 			res = fdt_setprop(blob, suboff, "reg", reg, len);
 			if (res)
 				return res;
+
+			if (ofnode_read_bool(subnode, "read-only")) {
+				res = fdt_setprop_empty(blob, suboff,
+							"read-only");
+				if (res)
+					return res;
+			}
 		}
 
 		/* go to next fixed-partitions node */
