@@ -63,6 +63,21 @@ DECLARE_GLOBAL_DATA_PTR;
 #define MACB_TX_TIMEOUT		1000
 #define MACB_AUTONEG_TIMEOUT	5000000
 
+/*
+ * The MStar MSC313 EMAC puts each frame in a single receive buffer, and
+ * it has no transmit ring.
+ */
+#define MSC313_RX_BUFFER_SIZE		0x600
+#define MSC313_RX_RING_SIZE		8
+#define MSC313_RX_FRMLEN_MASK		0x000007ff
+#define MSC313_TX_TIMEOUT_MS		100
+
+#define MSC313_JULIAN_100_INIT		0xf051
+#define MSC313_JULIAN_104_SW_DESC	BIT(0)
+#define MSC313_JULIAN_138_TX_UNDERRUN	BIT(8)
+#define MSC313_JULIAN_138_RX_DESC_MASK	GENMASK(31, 16)
+#define MSC313_JULIAN_138_RX_DESC_MODE1	BIT(24)
+
 #ifdef CONFIG_MACB_ZYNQ
 /* INCR4 AHB bursts */
 #define MACB_ZYNQ_GEM_DMACR_BLENGTH		0x00000004
@@ -95,7 +110,7 @@ struct macb_dma_desc_64 {
 #define DMA_DESC_SIZE		16
 #define DMA_DESC_BYTES(n)	((n) * DMA_DESC_SIZE)
 #define MACB_TX_DMA_DESC_SIZE	(DMA_DESC_BYTES(MACB_TX_RING_SIZE))
-#define MACB_RX_DMA_DESC_SIZE	(DMA_DESC_BYTES(MACB_RX_RING_SIZE))
+#define MACB_RX_DMA_DESC_SIZE(macb)	(DMA_DESC_BYTES((macb)->rx_ring_size))
 #define MACB_TX_DUMMY_DMA_DESC_SIZE	(DMA_DESC_BYTES(1))
 
 #define DESC_PER_CACHELINE_32	(ARCH_DMA_MINALIGN/sizeof(struct macb_dma_desc))
@@ -122,6 +137,7 @@ struct macb_device {
 	struct macb_dma_desc	*rx_ring;
 	struct macb_dma_desc	*tx_ring;
 	size_t			rx_buffer_size;
+	unsigned int		rx_ring_size;
 
 	unsigned long		rx_buffer_dma;
 	unsigned long		rx_ring_dma;
@@ -162,8 +178,55 @@ struct macb_config {
 	const struct macb_usrio_cfg	*usrio;
 };
 
+/* The MStar MSC313 EMAC, a relative of the EMAC of the AT91RM9200 */
+static bool macb_is_mstar(struct macb_device *macb)
+{
+	return IS_ENABLED(CONFIG_ARCH_MSTARV7) && macb->config &&
+	       (macb->config->caps & MACB_CAPS_MSTAR);
+}
+
+/*
+ * On the MStar SoCs the registers are behind the "RIU" bridge: each
+ * register is split in two 16 bit halves, 4 bytes apart, so its offset
+ * is doubled.
+ */
+static u32 macb_reg_readl(struct macb_device *macb, unsigned int offset)
+{
+	void *reg;
+
+	if (!macb_is_mstar(macb))
+		return readl(macb->regs + offset);
+
+	reg = macb->regs + offset * 2;
+
+	return readw(reg) | readw(reg + 4) << 16;
+}
+
+static void macb_reg_writel(struct macb_device *macb, unsigned int offset,
+			    u32 value)
+{
+	void *reg;
+
+	if (!macb_is_mstar(macb)) {
+		writel(value, macb->regs + offset);
+		return;
+	}
+
+	reg = macb->regs + offset * 2;
+
+	/*
+	 * Do not change this order: writing the transmit buffer register
+	 * no longer starts the transmission of a frame otherwise.
+	 */
+	writew(value, reg);
+	writew(value >> 16, reg + 4);
+}
+
 static int macb_is_gem(struct macb_device *macb)
 {
+	if (macb_is_mstar(macb))
+		return 0;
+
 	return MACB_BFEXT(IDNUM, macb_readl(macb, MID)) >= 0x2;
 }
 
@@ -302,7 +365,7 @@ static inline void macb_invalidate_ring_desc(struct macb_device *macb, bool rx)
 {
 	if (rx)
 		invalidate_dcache_range(macb->rx_ring_dma,
-			ALIGN(macb->rx_ring_dma + MACB_RX_DMA_DESC_SIZE,
+			ALIGN(macb->rx_ring_dma + MACB_RX_DMA_DESC_SIZE(macb),
 			      PKTALIGN));
 	else
 		invalidate_dcache_range(macb->tx_ring_dma,
@@ -314,7 +377,7 @@ static inline void macb_flush_ring_desc(struct macb_device *macb, bool rx)
 {
 	if (rx)
 		flush_dcache_range(macb->rx_ring_dma, macb->rx_ring_dma +
-				   ALIGN(MACB_RX_DMA_DESC_SIZE, PKTALIGN));
+				   ALIGN(MACB_RX_DMA_DESC_SIZE(macb), PKTALIGN));
 	else
 		flush_dcache_range(macb->tx_ring_dma, macb->tx_ring_dma +
 				   ALIGN(MACB_TX_DMA_DESC_SIZE, PKTALIGN));
@@ -323,14 +386,14 @@ static inline void macb_flush_ring_desc(struct macb_device *macb, bool rx)
 static inline void macb_flush_rx_buffer(struct macb_device *macb)
 {
 	flush_dcache_range(macb->rx_buffer_dma, macb->rx_buffer_dma +
-			   ALIGN(macb->rx_buffer_size * MACB_RX_RING_SIZE,
+			   ALIGN(macb->rx_buffer_size * macb->rx_ring_size,
 				 PKTALIGN));
 }
 
 static inline void macb_invalidate_rx_buffer(struct macb_device *macb)
 {
 	invalidate_dcache_range(macb->rx_buffer_dma, macb->rx_buffer_dma +
-				ALIGN(macb->rx_buffer_size * MACB_RX_RING_SIZE,
+				ALIGN(macb->rx_buffer_size * macb->rx_ring_size,
 				      PKTALIGN));
 }
 
@@ -454,7 +517,7 @@ static void reclaim_rx_buffers(struct macb_device *macb,
 	while (i > new_tail) {
 		reclaim_rx_buffer(macb, i);
 		i++;
-		if (i >= MACB_RX_RING_SIZE)
+		if (i >= macb->rx_ring_size)
 			i = 0;
 	}
 
@@ -508,7 +571,7 @@ static int _macb_recv(struct macb_device *macb, uchar **packetp)
 				unsigned int headlen, taillen;
 
 				headlen = macb->rx_buffer_size *
-					(MACB_RX_RING_SIZE - macb->rx_tail);
+					(macb->rx_ring_size - macb->rx_tail);
 				taillen = length - headlen;
 				memcpy((void *)net_rx_packets[0],
 				       buffer, headlen);
@@ -524,7 +587,7 @@ static int _macb_recv(struct macb_device *macb, uchar **packetp)
 					next_rx_tail = next_rx_tail / 2;
 			}
 
-			if (++next_rx_tail >= MACB_RX_RING_SIZE)
+			if (++next_rx_tail >= macb->rx_ring_size)
 				next_rx_tail = 0;
 			macb->next_rx_tail = next_rx_tail;
 			return length;
@@ -535,13 +598,101 @@ static int _macb_recv(struct macb_device *macb, uchar **packetp)
 				flag = false;
 			}
 
-			if (++next_rx_tail >= MACB_RX_RING_SIZE) {
+			if (++next_rx_tail >= macb->rx_ring_size) {
 				macb->wrapped = true;
 				next_rx_tail = 0;
 			}
 		}
 		barrier();
 	}
+}
+
+/*
+ * The MSC313 has no transmit ring: like the AT91RM9200 it takes the
+ * address and the length of one frame in two registers.
+ */
+static int macb_mstar_send(struct macb_device *macb, const char *name,
+			   void *packet, int length)
+{
+	unsigned long paddr;
+	ulong start;
+	u32 tsr;
+
+	/* wait for it to be safe to queue the packet */
+	start = get_timer(0);
+	while (!((tsr = macb_readl(macb, TSR)) & MACB_BIT(RM9200_BNQ))) {
+		if (get_timer(start) > MSC313_TX_TIMEOUT_MS) {
+			printf("%s: TX busy\n", name);
+			return -ETIMEDOUT;
+		}
+	}
+	macb_writel(macb, TSR, tsr | MACB_BIT(COMP));
+
+	/* this also makes sure that the packet is actually in DRAM */
+	paddr = dma_map_single(packet, length, DMA_TO_DEVICE);
+	macb_writel(macb, TAR, paddr);
+	barrier();
+	macb_writel(macb, TCR, length);
+	barrier();
+
+	/* wait for the transmitter to finish */
+	start = get_timer(0);
+	while (!(macb_readl(macb, TSR) & MACB_BIT(COMP))) {
+		if (get_timer(start) > MSC313_TX_TIMEOUT_MS) {
+			printf("%s: TX timeout\n", name);
+			break;
+		}
+	}
+
+	dma_unmap_single(paddr, length, DMA_TO_DEVICE);
+
+	return 0;
+}
+
+/*
+ * The MSC313 receiver is a much simpler beast than newer macbs: with
+ * the "software descriptors" a frame is always in one buffer. The
+ * frame is copied out so that its descriptor is free again at once.
+ */
+static int macb_mstar_recv(struct macb_device *macb, uchar **packetp)
+{
+	u32 mask = MACB_BIT(OVR) | MACB_BIT(BNA) | MACB_BIT(REC);
+	struct macb_dma_desc *desc;
+	unsigned int i, frame;
+	int length;
+	u32 rsr;
+
+	rsr = macb_readl(macb, RSR);
+	macb_writel(macb, RSR, rsr | mask);
+
+	/* out of buffers, start again from the first descriptor */
+	if (rsr & MACB_BIT(BNA))
+		macb_writel(macb, RBQP, lower_32_bits(macb->rx_ring_dma));
+
+	macb_invalidate_ring_desc(macb, RX);
+	barrier();
+
+	for (i = 0; i < macb->rx_ring_size; i++) {
+		frame = macb->rx_tail;
+		macb->rx_tail = (macb->rx_tail + 1) % macb->rx_ring_size;
+		desc = &macb->rx_ring[frame];
+		if (!(desc->addr & MACB_BIT(RX_USED)))
+			continue;
+
+		length = desc->ctrl & MSC313_RX_FRMLEN_MASK;
+		macb_invalidate_rx_buffer(macb);
+		*packetp = (void *)net_rx_packets[0];
+		memcpy(*packetp, macb->rx_buffer + macb->rx_buffer_size * frame,
+		       length);
+		barrier();
+		desc->addr &= ~MACB_BIT(RX_USED);
+		barrier();
+		macb_flush_ring_desc(macb, RX);
+
+		return length;
+	}
+
+	return -EAGAIN;
 }
 
 static void macb_phy_reset(struct macb_device *macb, const char *name)
@@ -934,8 +1085,8 @@ static int _macb_init(struct udevice *dev, const char *name)
 
 	/* initialize DMA descriptors */
 	paddr = macb->rx_buffer_dma;
-	for (i = 0; i < MACB_RX_RING_SIZE; i++) {
-		if (i == (MACB_RX_RING_SIZE - 1))
+	for (i = 0; i < macb->rx_ring_size; i++) {
+		if (i == (macb->rx_ring_size - 1))
 			paddr |= MACB_BIT(RX_WRAP);
 		if (macb->config->hw_dma_cap & HW_DMA_CAP_64B)
 			count = i * 2;
@@ -948,7 +1099,8 @@ static int _macb_init(struct udevice *dev, const char *name)
 	macb_flush_ring_desc(macb, RX);
 	macb_flush_rx_buffer(macb);
 
-	for (i = 0; i < MACB_TX_RING_SIZE; i++) {
+	/* The MSC313 has no transmit ring */
+	for (i = 0; i < MACB_TX_RING_SIZE && !macb_is_mstar(macb); i++) {
 		if (macb->config->hw_dma_cap & HW_DMA_CAP_64B)
 			count = i * 2;
 		else
@@ -972,7 +1124,8 @@ static int _macb_init(struct udevice *dev, const char *name)
 #endif
 
 	macb_writel(macb, RBQP, lower_32_bits(macb->rx_ring_dma));
-	macb_writel(macb, TBQP, lower_32_bits(macb->tx_ring_dma));
+	if (!macb_is_mstar(macb))
+		macb_writel(macb, TBQP, lower_32_bits(macb->tx_ring_dma));
 	if (macb->config->hw_dma_cap & HW_DMA_CAP_64B) {
 		macb_writel(macb, RBQPH, upper_32_bits(macb->rx_ring_dma));
 		macb_writel(macb, TBQPH, upper_32_bits(macb->tx_ring_dma));
@@ -1032,7 +1185,7 @@ static int _macb_init(struct udevice *dev, const char *name)
 		}
 	} else {
 	/* choose RMII or MII mode. This depends on the board */
-#ifdef CONFIG_AT91FAMILY
+#if defined(CONFIG_AT91FAMILY) || defined(CONFIG_ARCH_MSTARV7)
 		if (macb->phy_interface == PHY_INTERFACE_MODE_RMII) {
 			macb_writel(macb, USRIO,
 				    macb->config->usrio->rmii |
@@ -1067,9 +1220,19 @@ static void _macb_halt(struct macb_device *macb)
 	ncr |= MACB_BIT(THALT);
 	macb_writel(macb, NCR, ncr);
 
-	do {
-		tsr = macb_readl(macb, TSR);
-	} while (tsr & MACB_BIT(TGO));
+	if (macb_is_mstar(macb)) {
+		ulong start = get_timer(0);
+
+		/* Here TGO is set when the MAC isn't doing anything */
+		do {
+			tsr = macb_readl(macb, TSR);
+		} while (!(tsr & MACB_BIT(TGO)) &&
+			 get_timer(start) < MSC313_TX_TIMEOUT_MS);
+	} else {
+		do {
+			tsr = macb_readl(macb, TSR);
+		} while (tsr & MACB_BIT(TGO));
+	}
 
 	/* Disable TX and RX, and clear statistics */
 	macb_writel(macb, NCR, MACB_BIT(CLRSTAT));
@@ -1168,16 +1331,21 @@ static void _macb_eth_initialize(struct macb_device *macb)
 	int id = 0;	/* This is not used by functions we call */
 	u32 ncfgr;
 
-	if (macb_is_gem(macb))
+	macb->rx_ring_size = MACB_RX_RING_SIZE;
+	if (macb_is_mstar(macb)) {
+		macb->rx_buffer_size = MSC313_RX_BUFFER_SIZE;
+		macb->rx_ring_size = MSC313_RX_RING_SIZE;
+	} else if (macb_is_gem(macb)) {
 		macb->rx_buffer_size = GEM_RX_BUFFER_SIZE;
-	else
+	} else {
 		macb->rx_buffer_size = MACB_RX_BUFFER_SIZE;
+	}
 
 	/* TODO: we need check the rx/tx_ring_dma is dcache line aligned */
 	macb->rx_buffer = dma_alloc_coherent(macb->rx_buffer_size *
-					     MACB_RX_RING_SIZE,
+					     macb->rx_ring_size,
 					     &macb->rx_buffer_dma);
-	macb->rx_ring = dma_alloc_coherent(MACB_RX_DMA_DESC_SIZE,
+	macb->rx_ring = dma_alloc_coherent(MACB_RX_DMA_DESC_SIZE(macb),
 					   &macb->rx_ring_dma);
 	macb->tx_ring = dma_alloc_coherent(MACB_TX_DMA_DESC_SIZE,
 					   &macb->tx_ring_dma);
@@ -1207,12 +1375,18 @@ static int macb_send(struct udevice *dev, void *packet, int length)
 {
 	struct macb_device *macb = dev_get_priv(dev);
 
+	if (macb_is_mstar(macb))
+		return macb_mstar_send(macb, dev->name, packet, length);
+
 	return _macb_send(macb, dev->name, packet, length);
 }
 
 static int macb_recv(struct udevice *dev, int flags, uchar **packetp)
 {
 	struct macb_device *macb = dev_get_priv(dev);
+
+	if (macb_is_mstar(macb))
+		return macb_mstar_recv(macb, packetp);
 
 	macb->next_rx_tail = macb->rx_tail;
 	macb->wrapped = false;
@@ -1223,6 +1397,10 @@ static int macb_recv(struct udevice *dev, int flags, uchar **packetp)
 static int macb_free_pkt(struct udevice *dev, uchar *packet, int length)
 {
 	struct macb_device *macb = dev_get_priv(dev);
+
+	/* macb_mstar_recv() has already given the descriptor back */
+	if (macb_is_mstar(macb))
+		return 0;
 
 	reclaim_rx_buffers(macb, macb->next_rx_tail);
 
@@ -1298,6 +1476,29 @@ static struct macb_config default_gem_config = {
 	.usrio = &macb_default_usrio,
 };
 
+/* The magic that the MStar MSC313 EMAC needs before it does anything */
+static void macb_mstar_init(struct macb_device *macb)
+{
+	u32 val;
+
+	/*
+	 * This switches the rx descriptors to format 1 and then to
+	 * "software rx descriptors". Without this rx doesn't work like
+	 * this driver thinks it should work and the controller corrupts
+	 * the memory. So a must have.
+	 *
+	 * The vendor code calls the other bit the "TX underrun patch".
+	 */
+	val = macb_readl(macb, MSC313_JULIAN_138);
+	val &= ~MSC313_JULIAN_138_RX_DESC_MASK;
+	val |= MSC313_JULIAN_138_RX_DESC_MODE1 | MSC313_JULIAN_138_TX_UNDERRUN;
+	macb_writel(macb, MSC313_JULIAN_138, val);
+
+	/* A magic number, it has the "RX shift patch" of the vendor code */
+	macb_writel(macb, MSC313_JULIAN_100, MSC313_JULIAN_100_INIT);
+	macb_writel(macb, MSC313_JULIAN_104, MSC313_JULIAN_104_SW_DESC);
+}
+
 static int macb_eth_probe(struct udevice *dev)
 {
 	struct eth_pdata *pdata = dev_get_plat(dev);
@@ -1340,6 +1541,9 @@ static int macb_eth_probe(struct udevice *dev)
 	if (ret)
 		return ret;
 #endif
+
+	if (macb_is_mstar(macb))
+		macb_mstar_init(macb);
 
 	_macb_eth_initialize(macb);
 
@@ -1454,6 +1658,12 @@ static const struct macb_config sama7g5_emac_config = {
 	.usrio = &sama7g5_usrio,
 };
 
+static const struct macb_config msc313_config = {
+	.caps = MACB_CAPS_MSTAR,
+	.hw_dma_cap = HW_DMA_CAP_32B,
+	.usrio = &macb_default_usrio,
+};
+
 static const struct udevice_id macb_eth_ids[] = {
 	{ .compatible = "cdns,macb" },
 	{ .compatible = "cdns,at91sam9260-macb" },
@@ -1468,6 +1678,7 @@ static const struct udevice_id macb_eth_ids[] = {
 	{ .compatible = "cdns,zynq-gem" },
 	{ .compatible = "sifive,fu540-c000-gem",
 	  .data = (ulong)&sifive_config },
+	{ .compatible = "mstar,msc313e-emac", .data = (ulong)&msc313_config },
 	{ }
 };
 

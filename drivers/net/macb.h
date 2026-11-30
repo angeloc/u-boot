@@ -61,6 +61,9 @@
 #define MACB_USRIO		0x00c0
 #define MACB_WOL		0x00c4
 #define MACB_MID		0x00fc
+#define MACB_MSC313_JULIAN_100	0x0100 /* MStar MSC313 only */
+#define MACB_MSC313_JULIAN_104	0x0104 /* MStar MSC313 only */
+#define MACB_MSC313_JULIAN_138	0x0138 /* MStar MSC313 only */
 #define MACB_TBQPH		0x04C8
 #define MACB_RBQPH		0x04D4
 
@@ -632,6 +635,7 @@
 #define MACB_CAPS_GEM_HAS_PTP			0x00000040
 #define MACB_CAPS_BD_RD_PREFETCH		0x00000080
 #define MACB_CAPS_NEEDS_RSTONUBR		0x00000100
+#define MACB_CAPS_MSTAR				0x00000200
 #define MACB_CAPS_FIFO_MODE			0x10000000
 #define MACB_CAPS_GIGABIT_MODE_AVAILABLE	0x20000000
 #define MACB_CAPS_SG_DISABLED			0x40000000
@@ -670,13 +674,13 @@
 
 /* Register access macros */
 #define macb_readl(port, reg)				\
-	readl((port)->regs + MACB_##reg)
+	macb_reg_readl((port), MACB_##reg)
 #define macb_writel(port, reg, value)			\
-	writel((value), (port)->regs + MACB_##reg)
+	macb_reg_writel((port), MACB_##reg, (value))
 #define gem_readl(port, reg)				\
-	readl((port)->regs + GEM_##reg)
+	macb_reg_readl((port), GEM_##reg)
 #define gem_writel(port, reg, value)			\
-	writel((value), (port)->regs + GEM_##reg)
+	macb_reg_writel((port), GEM_##reg, (value))
 
 /* DMA descriptor bitfields */
 #define MACB_RX_USED_OFFSET			0
