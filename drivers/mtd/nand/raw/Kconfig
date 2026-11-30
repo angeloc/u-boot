@@ -741,30 +741,6 @@ config SYS_NAND_BAD_BLOCK_POS
 	default 0 if HAS_NAND_LARGE_BADBLOCK_POS
 	default 5 if HAS_NAND_SMALL_BADBLOCK_POS
 
-config SYS_NAND_U_BOOT_LOCATIONS
-	bool "Define U-Boot binaries locations in NAND"
-	help
-	  Enable CONFIG_SYS_NAND_U_BOOT_OFFS though Kconfig.
-	  This option should not be enabled when compiling U-Boot for boards
-	  defining CONFIG_SYS_NAND_U_BOOT_OFFS in their include/configs/<board>.h
-	  file.
-
-config SYS_NAND_U_BOOT_OFFS
-	hex "Location in NAND to read U-Boot from"
-	default 0x800000 if NAND_SUNXI
-	depends on SYS_NAND_U_BOOT_LOCATIONS
-	help
-	  Set the offset from the start of the nand where u-boot should be
-	  loaded from.
-
-config SYS_NAND_U_BOOT_OFFS_REDUND
-	hex "Location in NAND to read U-Boot from"
-	default SYS_NAND_U_BOOT_OFFS
-	depends on SYS_NAND_U_BOOT_LOCATIONS
-	help
-	  Set the offset from the start of the nand where the redundant u-boot
-	  should be loaded from.
-
 config SPL_NAND_AM33XX_BCH
 	bool "Enables SPL-NAND driver which supports ELM based"
 	depends on SPL_NAND_SUPPORT && NAND_OMAP_GPMC && !OMAP34XX
